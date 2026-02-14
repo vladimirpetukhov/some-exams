@@ -1,27 +1,20 @@
 using System.Diagnostics;
-using System.Globalization;
 using _02.BulkImport.Configuration;
 using _02.BulkImport.Data;
 using _02.BulkImport.Models;
-using CsvHelper;
-using CsvHelper.Configuration;
-using Microsoft.EntityFrameworkCore;
 
 namespace _02.BulkImport.Services;
 
 /// <summary>
-/// Service responsible for importing CSV data into SQLite database using EF Core.
+/// Service responsible for importing CSV data into database using EF Core.
+/// Supports multiple database providers (SQLite, SQL Server, PostgreSQL).
 /// Implements streaming, batching, and transaction handling for efficient bulk imports.
 /// </summary>
-public class CsvImportService
+public class CsvImportService(
+    ImportConfiguration config,
+    IOfferRepository repository,
+    ICsvReaderService csvReader)
 {
-    private readonly ImportConfiguration _config;
-
-    public CsvImportService(ImportConfiguration config)
-    {
-        _config = config;
-    }
-
     /// <summary>
     /// Imports offers from CSV file into the database.
     /// Uses streaming to avoid loading entire file into memory.
@@ -33,44 +26,40 @@ public class CsvImportService
         var stopwatch = Stopwatch.StartNew();
         var result = new ImportResult();
 
-        // Validate file exists
-        if (!File.Exists(_config.CsvFilePath))
+        if (!File.Exists(config.CsvFilePath))
         {
-            throw new FileNotFoundException($"CSV file not found: {_config.CsvFilePath}");
+            throw new FileNotFoundException($"CSV file not found: {config.CsvFilePath}");
         }
 
-        await using var dbContext = new OffersDbContext(_config.ConnectionString);
+        await repository.EnsureDatabaseCreatedAsync();
+        Log($"Database initialized successfully ({config.Provider}).");
 
-        // Ensure database and tables are created
-        await dbContext.EnsureDatabaseCreatedAsync();
-        Log("Database initialized successfully.");
-
-        // Begin transaction for entire import
-        await using var transaction = await dbContext.Database.BeginTransactionAsync();
+        await repository.BeginTransactionAsync();
 
         try
         {
-            // Stream and process CSV file in batches
-            await ProcessCsvInBatchesAsync(dbContext, result);
+            await ProcessCsvInBatchesAsync(result);
 
-            // Commit transaction
-            await transaction.CommitAsync();
+            await repository.CommitTransactionAsync();
             Log("Transaction committed successfully.");
 
             result.Success = true;
         }
         catch (Exception ex)
         {
-            // Rollback on failure
-            await transaction.RollbackAsync();
+            await repository.RollbackTransactionAsync();
             Log($"Transaction rolled back due to error: {ex.Message}");
             result.Success = false;
             result.ErrorMessage = ex.Message;
             throw;
         }
+        finally
+        {
+            stopwatch.Stop();
+            result.ExecutionTimeMs = stopwatch.ElapsedMilliseconds;
+        }
 
-        stopwatch.Stop();
-        result.ExecutionTimeMs = stopwatch.ElapsedMilliseconds;
+        
 
         return result;
     }
@@ -78,87 +67,114 @@ public class CsvImportService
     /// <summary>
     /// Processes CSV file in batches using streaming to minimize memory usage.
     /// </summary>
-    private async Task ProcessCsvInBatchesAsync(OffersDbContext dbContext, ImportResult result)
+    private async Task ProcessCsvInBatchesAsync(ImportResult result)
     {
-        // Configure CSV reader for semicolon delimiter and European decimal format
-        var csvConfig = new CsvConfiguration(CultureInfo.InvariantCulture)
-        {
-            Delimiter = _config.CsvDelimiter.ToString(),
-            HasHeaderRecord = true,
-            TrimOptions = TrimOptions.Trim,
-            BadDataFound = null, // Ignore bad data
-            MissingFieldFound = null // Ignore missing fields
-        };
-
-        await using var fileStream = new FileStream(_config.CsvFilePath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.Asynchronous);
-        using var streamReader = new StreamReader(fileStream);
-        using var csv = new CsvReader(streamReader, csvConfig);
-
-        // Read header
-        await csv.ReadAsync();
-        csv.ReadHeader();
-
-        var batch = new List<OfferEntity>(_config.BatchSize);
+        var batch = new List<OfferEntity>(config.BatchSize);
         var batchNumber = 0;
 
-        // Stream records one by one
-        while (await csv.ReadAsync())
+        await foreach (var offer in csvReader.ReadOffersAsync(config.CsvFilePath, config.CsvDelimiter))
         {
-            try
-            {
-                var offer = ParseOfferFromCsv(csv);
-                if (offer != null)
-                {
-                    batch.Add(offer);
-                    result.TotalRowsProcessed++;
+            batch.Add(offer);
+            result.TotalRowsProcessed++;
 
-                    // When batch is full, insert it
-                    if (batch.Count >= _config.BatchSize)
-                    {
-                        await InsertBatchAsync(dbContext, batch, ++batchNumber, result);
-                        batch.Clear();
-                    }
-                }
-            }
-            catch (Exception ex)
+            if (batch.Count >= config.BatchSize)
             {
-                result.FailedRows++;
-                Log($"Error parsing row {result.TotalRowsProcessed + 1}: {ex.Message}");
+                await InsertBatchAsync(batch, ++batchNumber, result);
+                batch.Clear();
             }
         }
 
-        // Insert remaining records
         if (batch.Count > 0)
         {
-            await InsertBatchAsync(dbContext, batch, ++batchNumber, result);
+            await InsertBatchAsync(batch, ++batchNumber, result);
         }
     }
 
     /// <summary>
-    /// Inserts a batch of offers into the database.
+    /// Inserts or updates a batch of offers into the database.
     /// </summary>
-    private async Task InsertBatchAsync(OffersDbContext dbContext, List<OfferEntity> batch, int batchNumber, ImportResult result)
+    private async Task InsertBatchAsync(List<OfferEntity> batch, int batchNumber, ImportResult result)
     {
         try
         {
-            // Use AddRangeAsync for batch insert
-            await dbContext.Offers.AddRangeAsync(batch);
+            int affected;
 
-            // Save changes
-            var inserted = await dbContext.SaveChangesAsync();
+            if (config.UseUpsert)
+            {
+                affected = await repository.UpsertBatchAsync(batch, config.ForceUpdateOnUpsert);
+                Log($"Batch {batchNumber}: Upserted {affected} records. Total: {result.SuccessfullyInserted + affected}");
+            }
+            else
+            {
+                affected = await repository.InsertBatchAsync(batch);
+                Log($"Batch {batchNumber}: Inserted {affected} records. Total: {result.SuccessfullyInserted + affected}");
+            }
 
-            result.SuccessfullyInserted += inserted;
+            result.SuccessfullyInserted += affected;
 
-            Log($"Batch {batchNumber}: Inserted {inserted} records. Total: {result.SuccessfullyInserted}");
-
-            // Clear change tracker to free memory
-            dbContext.ChangeTracker.Clear();
+            repository.ClearChangeTracker();
         }
         catch (Exception ex)
         {
             result.FailedRows += batch.Count;
-            Log($"Error inserting batch {batchNumber}: {ex.Message}");
+
+            var errorMessage = ex.Message;
+            var innerEx = ex.InnerException;
+            var depth = 1;
+
+            while (innerEx != null && depth <= 3)
+            {
+                errorMessage += $"\n  Inner Exception {depth}: {innerEx.Message}";
+                innerEx = innerEx.InnerException;
+                depth++;
+            }
+
+            Log($"Error processing batch {batchNumber}: {errorMessage}");
             throw;
         }
     }
+
+    /// <summary>
+    /// Logs a message to the console if verbose logging is enabled.
+    /// </summary>
+    private void Log(string message)
+    {
+        if (config.VerboseLogging)
+        {
+            Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {message}");
+        }
+    }
+}
+
+/// <summary>
+/// Result of the import operation.
+/// </summary>
+public class ImportResult
+{
+    public bool Success { get; set; }
+    public int TotalRowsProcessed { get; set; }
+    public int SuccessfullyInserted { get; set; }
+    public int FailedRows { get; set; }
+    public long ExecutionTimeMs { get; set; }
+    public string? ErrorMessage { get; set; }
+
+    public void PrintSummary()
+    {
+        Console.WriteLine("\n╔════════════════════════════════════════════════════════════╗");
+        Console.WriteLine("║                   Import Summary                           ║");
+        Console.WriteLine("╚════════════════════════════════════════════════════════════╝");
+        Console.WriteLine($"Status:              {(Success ? "SUCCESS" : "FAILED")}");
+        Console.WriteLine($"Total Rows:          {TotalRowsProcessed:N0}");
+        Console.WriteLine($"Successfully Inserted: {SuccessfullyInserted:N0}");
+        Console.WriteLine($"Failed Rows:         {FailedRows:N0}");
+        Console.WriteLine($"Execution Time:      {ExecutionTimeMs:N0} ms ({ExecutionTimeMs / 1000.0:F2} seconds)");
+
+        if (!string.IsNullOrEmpty(ErrorMessage))
+        {
+            Console.WriteLine($"Error:               {ErrorMessage}");
+        }
+
+        Console.WriteLine("════════════════════════════════════════════════════════════");
+    }
+}
 
