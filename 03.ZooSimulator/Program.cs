@@ -16,25 +16,20 @@ Console.Write("Enter choice (1-4): ");
 
 var choice = Console.ReadLine();
 
-switch (choice)
+Action action = choice switch
 {
-    case "1":
-        RunNormalSimulation(randomProvider);
-        break;
-    case "2":
-        StressTest.RunStarvationTest(randomProvider);
-        break;
-    case "3":
-        StressTest.RunElephantTest();
-        break;
-    case "4":
-        TestRunner.RunAllTests();
-        break;
-    default:
+    "1" => () => RunNormalSimulation(randomProvider),
+    "2" => () => StressTest.RunStarvationTest(randomProvider),
+    "3" => StressTest.RunElephantTest,
+    "4" => TestRunner.RunAllTests,
+    _ => () =>
+    {
         Console.WriteLine("Invalid choice. Running all tests...");
         TestRunner.RunAllTests();
-        break;
-}
+    }
+};
+
+action();
 
 static void RunNormalSimulation(IRandomProvider randomProvider)
 {
