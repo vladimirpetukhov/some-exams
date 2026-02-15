@@ -6,9 +6,7 @@ public class StressTest
 {
     public static void RunStarvationTest()
     {
-        Console.WriteLine("\n╔════════════════════════════════════════════════════════════╗");
-        Console.WriteLine("║         STRESS TEST: Starvation (No Feeding)              ║");
-        Console.WriteLine("╚════════════════════════════════════════════════════════════╝\n");
+        Console.WriteLine("\nSTRESS TEST: Starvation\n");
 
         var zoo = new Zoo();
         int day = 0;
@@ -24,31 +22,26 @@ public class StressTest
             Console.WriteLine();
         }
 
-        Console.WriteLine($"💀 All animals died after {day} days of starvation.\n");
+        Console.WriteLine($"All animals died after {day} days of starvation.\n");
     }
 
     public static void RunElephantTest()
     {
-        Console.WriteLine("\n╔════════════════════════════════════════════════════════════╗");
-        Console.WriteLine("║      ELEPHANT DEATH TEST: Cannot Walk Rule                ║");
-        Console.WriteLine("╚════════════════════════════════════════════════════════════╝\n");
+        Console.WriteLine("\nELEPHANT DEATH TEST: Cannot Walk Rule\n");
 
         var elephant = new Elephant("Test-Elephant");
         Console.WriteLine($"Initial: HP={elephant.Health}, Alive={elephant.IsAlive}");
 
-        // Reduce to 70 (cannot walk threshold)
         elephant.ReduceHealth(30);
-        Console.WriteLine($"After -30 HP: HP={elephant.Health}, Alive={elephant.IsAlive} (at threshold)");
+        Console.WriteLine($"After -30 HP: HP={elephant.Health}, Alive={elephant.IsAlive}");
 
-        // Reduce by 1 more (below 70, cannot walk)
         elephant.ReduceHealth(1);
-        Console.WriteLine($"After -1 HP: HP={elephant.Health}, Alive={elephant.IsAlive} (below threshold, can't walk)");
+        Console.WriteLine($"After -1 HP: HP={elephant.Health}, Alive={elephant.IsAlive}");
 
-        // Try to reduce again - should die immediately
         elephant.ReduceHealth(5);
-        Console.WriteLine($"After -5 HP: HP={elephant.Health}, Alive={elephant.IsAlive} (DIES - can't walk + damage)");
+        Console.WriteLine($"After -5 HP: HP={elephant.Health}, Alive={elephant.IsAlive}");
 
-        Console.WriteLine("\n🐘 Elephant death rule verified: Dies when HP < 70 AND damage is applied.\n");
+        Console.WriteLine("\nElephant death rule verified\n");
     }
 
     private static void DisplayDeaths(Zoo zoo)
@@ -63,9 +56,9 @@ public class StressTest
             var elephants = dead.OfType<Elephant>().Count();
 
             Console.Write("        Deaths: ");
-            if (monkeys > 0) Console.Write($"🐵 {monkeys} ");
-            if (lions > 0) Console.Write($"🦁 {lions} ");
-            if (elephants > 0) Console.Write($"🐘 {elephants}");
+            if (monkeys > 0) Console.Write($"Monkeys {monkeys} ");
+            if (lions > 0) Console.Write($"Lions {lions} ");
+            if (elephants > 0) Console.Write($"Elephants {elephants}");
         }
     }
 }
