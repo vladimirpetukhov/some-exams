@@ -1,3 +1,4 @@
+using _03.ZooSimulator.Infrastructure;
 using _03.ZooSimulator.Models;
 
 namespace _03.ZooSimulator;
@@ -23,13 +24,13 @@ public static class TestRunner
         var elephant = new Elephant("Test-Elephant");
         Console.WriteLine($"  Initial state: HP={elephant.Health}, Alive={elephant.IsAlive}");
 
-        elephant.ReduceHealth(30);
+        elephant.ApplyHunger(30);
         Console.WriteLine($"  After -30 HP:  HP={elephant.Health}, Alive={elephant.IsAlive}");
 
-        elephant.ReduceHealth(1);
+        elephant.ApplyHunger(1);
         Console.WriteLine($"  After -1 HP:   HP={elephant.Health}, Alive={elephant.IsAlive}");
 
-        elephant.ReduceHealth(5);
+        elephant.ApplyHunger(5);
         Console.WriteLine($"  After -5 HP:   HP={elephant.Health}, Alive={elephant.IsAlive}");
 
         Console.WriteLine("  Elephant death rule works correctly\n");
@@ -41,10 +42,10 @@ public static class TestRunner
 
         var monkey = new Monkey("Test-Monkey");
 
-        monkey.ReduceHealth(60);
+        monkey.ApplyHunger(60);
         Console.WriteLine($"  At HP=40:  Alive={monkey.IsAlive}");
 
-        monkey.ReduceHealth(1);
+        monkey.ApplyHunger(1);
         Console.WriteLine($"  At HP=39:  Alive={monkey.IsAlive}");
 
         Console.WriteLine("  Monkey death threshold works correctly\n");
@@ -56,10 +57,10 @@ public static class TestRunner
 
         var lion = new Lion("Test-Lion");
 
-        lion.ReduceHealth(50);
+        lion.ApplyHunger(50);
         Console.WriteLine($"  At HP=50:  Alive={lion.IsAlive}");
 
-        lion.ReduceHealth(1);
+        lion.ApplyHunger(1);
         Console.WriteLine($"  At HP=49:  Alive={lion.IsAlive}");
 
         Console.WriteLine("  Lion death threshold works correctly\n");
@@ -69,7 +70,8 @@ public static class TestRunner
     {
         Console.WriteLine("TEST 4: Zoo GetAliveCount Method");
 
-        var zoo = new Zoo();
+        var randomProvider = new DeterministicRandomProvider(20);
+        var zoo = new Zoo(randomProvider);
         Console.WriteLine($"  Initial count: {zoo.GetAliveCount()}");
 
         for (int i = 0; i < 10; i++)

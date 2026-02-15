@@ -1,14 +1,15 @@
+using _03.ZooSimulator.Infrastructure;
 using _03.ZooSimulator.Models;
 
 namespace _03.ZooSimulator;
 
 public class StressTest
 {
-    public static void RunStarvationTest()
+    public static void RunStarvationTest(IRandomProvider randomProvider)
     {
         Console.WriteLine("\nSTRESS TEST: Starvation\n");
 
-        var zoo = new Zoo();
+        var zoo = new Zoo(randomProvider);
         int day = 0;
 
         while (zoo.GetAliveCount() > 0 && day < 20)
@@ -32,13 +33,13 @@ public class StressTest
         var elephant = new Elephant("Test-Elephant");
         Console.WriteLine($"Initial: HP={elephant.Health}, Alive={elephant.IsAlive}");
 
-        elephant.ReduceHealth(30);
+        elephant.ApplyHunger(30);
         Console.WriteLine($"After -30 HP: HP={elephant.Health}, Alive={elephant.IsAlive}");
 
-        elephant.ReduceHealth(1);
+        elephant.ApplyHunger(1);
         Console.WriteLine($"After -1 HP: HP={elephant.Health}, Alive={elephant.IsAlive}");
 
-        elephant.ReduceHealth(5);
+        elephant.ApplyHunger(5);
         Console.WriteLine($"After -5 HP: HP={elephant.Health}, Alive={elephant.IsAlive}");
 
         Console.WriteLine("\nElephant death rule verified\n");

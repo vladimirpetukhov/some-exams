@@ -2,49 +2,51 @@ namespace _03.ZooSimulator.Models;
 
 public abstract class Animal(string name)
 {
+    private const int MinHealth = 0;
+    private const int MaxHealth = 100;
+
     public string Name { get; } = name;
-    public int Health { get; private set; } = 100;
+    public int Health { get; private set; } = MaxHealth;
     public bool IsAlive { get; private set; } = true;
 
-    public void ReduceHealth(int amount)
+    public void ApplyHunger(int damage)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(amount);
-        
+        ArgumentOutOfRangeException.ThrowIfNegative(damage);
+
         if (!IsAlive) return;
 
-        // Check if animal should die BEFORE reducing health (for elephants)
-        if (ShouldDieBeforeHealthReduction(amount))
+        if (ShouldDieBeforeHealthReduction(damage))
         {
             Die();
             return;
         }
 
-        Health = Math.Max(0, Health - amount);
+        var newHealth = Math.Max(MinHealth, Health - damage);
+        Health = newHealth;
 
-        // Check if animal should die AFTER reducing health
-        if (ShouldDieAfterHealthReduction())
+        if (ShouldDieAfterHealthReduction(newHealth))
         {
             Die();
         }
     }
 
-    public void IncreaseHealth(int amount)
+    public void ApplyFeeding(int healAmount)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(amount);
-        
+        ArgumentOutOfRangeException.ThrowIfNegative(healAmount);
+
         if (!IsAlive) return;
 
-        Health = Math.Min(100, Health + amount);
+        Health = Math.Min(MaxHealth, Health + healAmount);
     }
 
     protected virtual bool ShouldDieBeforeHealthReduction(int damageAmount) => false;
 
-    protected abstract bool ShouldDieAfterHealthReduction();
+    protected abstract bool ShouldDieAfterHealthReduction(int newHealth);
 
     private void Die()
     {
         IsAlive = false;
-        Health = 0;
+        Health = MinHealth;
     }
 }
 

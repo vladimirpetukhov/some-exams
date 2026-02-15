@@ -1,5 +1,8 @@
 ﻿using _03.ZooSimulator;
+using _03.ZooSimulator.Infrastructure;
 using _03.ZooSimulator.Models;
+
+var randomProvider = new RandomProvider();
 
 Console.WriteLine("Zoo Simulator - Animal Management");
 Console.WriteLine();
@@ -16,10 +19,10 @@ var choice = Console.ReadLine();
 switch (choice)
 {
     case "1":
-        RunNormalSimulation();
+        RunNormalSimulation(randomProvider);
         break;
     case "2":
-        StressTest.RunStarvationTest();
+        StressTest.RunStarvationTest(randomProvider);
         break;
     case "3":
         StressTest.RunElephantTest();
@@ -33,11 +36,11 @@ switch (choice)
         break;
 }
 
-static void RunNormalSimulation()
+static void RunNormalSimulation(IRandomProvider randomProvider)
 {
     Console.WriteLine();
 
-    var zoo = new Zoo();
+    var zoo = new Zoo(randomProvider);
 
     Console.WriteLine($"Zoo initialized with {zoo.GetAliveCount()} animals");
     Console.WriteLine();
