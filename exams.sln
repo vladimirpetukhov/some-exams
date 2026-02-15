@@ -4,6 +4,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "01.BankCalculator", "01.Ban
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "02.BulkImport", "02.BulkImport\02.BulkImport.csproj", "{DF846C8C-75A7-4106-A182-85A38337F4F0}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "03.ZooSimulator", "03.ZooSimulator\03.ZooSimulator.csproj", "{9AB4CF1B-321D-48E8-AD43-CB54745DCDB6}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -18,5 +20,9 @@ Global
 		{DF846C8C-75A7-4106-A182-85A38337F4F0}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{DF846C8C-75A7-4106-A182-85A38337F4F0}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{DF846C8C-75A7-4106-A182-85A38337F4F0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9AB4CF1B-321D-48E8-AD43-CB54745DCDB6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9AB4CF1B-321D-48E8-AD43-CB54745DCDB6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9AB4CF1B-321D-48E8-AD43-CB54745DCDB6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9AB4CF1B-321D-48E8-AD43-CB54745DCDB6}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
